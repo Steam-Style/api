@@ -26,6 +26,8 @@ services:
     tty: true
     volumes:
       - hf_cache:/data/hf
+      - popularity_history:/data/history
 
 volumes:
   hf_cache:
+  popularity_history:

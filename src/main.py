@@ -49,7 +49,7 @@ app = Litestar(
     on_startup=[
         app_index.refresh_in_background,
         generator.catalogue.load_in_background,
-        popular_order.refresh_in_background,
+        popular_order.start,
     ],
 )
 

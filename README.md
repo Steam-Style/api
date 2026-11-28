@@ -63,13 +63,14 @@ uv run --env-file .env uvicorn main:app --app-dir src --port 8000
 
 Set these as environment variables.
 
-| Variable          | Default                           | What it's for                                                             |
-| ----------------- | --------------------------------- | ------------------------------------------------------------------------- |
-| `DATABASE_URL`    | required                          | Where Qdrant is                                                           |
-| `COLLECTION_NAME` | `Steam-Style-Items`               | The collection to read, the one ingestion fills                           |
-| `DEVICE`          | `cpu`                             | Where the model runs, like `cuda`                                         |
-| `MODEL_NAME`      | `google/siglip2-base-patch16-224` | The embedding model, must match ingestion's                               |
-| `STEAM_API_KEY`   | none                              | A [Steam Web API key](https://steamcommunity.com/dev/apikey), for `owner` |
+| Variable                  | Default                            | What it's for                                                               |
+| ------------------------- | ---------------------------------- | --------------------------------------------------------------------------- |
+| `DATABASE_URL`            | required                           | Where Qdrant is                                                             |
+| `COLLECTION_NAME`         | `Steam-Style-Items`                | The collection to read, the one ingestion fills                             |
+| `DEVICE`                  | `cpu`                              | Where the model runs, like `cuda`                                           |
+| `MODEL_NAME`              | `google/siglip2-base-patch16-224`  | The embedding model, must match ingestion's                                 |
+| `STEAM_API_KEY`           | none                               | A [Steam Web API key](https://steamcommunity.com/dev/apikey), for `owner`   |
+| `POPULARITY_HISTORY_PATH` | `/data/history/popularity.sqlite3` | Where each day's popular order is saved, skipped when the folder is missing |
 
 ---
 

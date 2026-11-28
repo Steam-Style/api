@@ -14,6 +14,7 @@ from steam_style_embeddings import ColorEmbedder, Embedding, SiglipEmbedder
 
 from config import settings
 from generator import Generator
+from search.history import PopularityHistory
 from search.owners import OwnedGames, OwnedGamesError
 from search.parsing import AppIndex
 from search.popularity import PopularOrder
@@ -35,7 +36,8 @@ siglip_embedder = SiglipEmbedder(
     model_name=settings.MODEL_NAME, device=settings.DEVICE, load_vision=False)
 qdrant_client = QdrantClient(url=settings.DATABASE_URL, timeout=10)
 app_index = AppIndex(qdrant_client, settings.COLLECTION_NAME)
-popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME)
+popular_order = PopularOrder(
+    qdrant_client, settings.COLLECTION_NAME, PopularityHistory(settings.POPULARITY_HISTORY_PATH))
 owned_games = OwnedGames(settings.STEAM_API_KEY)
 generator = Generator(
     qdrant_client,

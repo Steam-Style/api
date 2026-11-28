@@ -179,7 +179,6 @@ def _search(
         if data.sort in POPULAR_SORTS and popular_order.ready:
             browsed = popular_items(query_filter, data.limit, data.offset, data.sort == "least_popular")
         else:
-            popular_order.refresh_in_background()
             sort = "newest" if data.sort in POPULAR_SORTS else data.sort
             browsed = scroll_items(query_filter=query_filter, limit=data.limit, offset=data.offset, sort=sort)
         return {"results": pinned + browsed, "understood": understood, "owned_games": owned_games_count}

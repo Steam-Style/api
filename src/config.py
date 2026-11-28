@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     MODEL_NAME: str = "google/siglip2-base-patch16-224"
     DEVICE: str = "cpu"
     STEAM_API_KEY: str | None = None
+    POPULARITY_HISTORY_PATH: str | None = "/data/history/popularity.sqlite3"
 
     COLOR_HUE_BINS: int = 24
     COLOR_SAT_BINS: int = 3
