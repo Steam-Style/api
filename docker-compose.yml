@@ -8,6 +8,7 @@ services:
       - DEVICE=${DEVICE:-cpu}
       - MODEL_NAME=${MODEL_NAME:-google/siglip2-base-patch16-224}
       - STEAM_API_KEY=${STEAM_API_KEY:-}
+      - MALLOC_ARENA_MAX=2
     expose:
       - "8000"
     healthcheck:
