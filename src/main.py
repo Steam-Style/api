@@ -11,7 +11,13 @@ from litestar.openapi.spec import Contact, Tag
 from clients import app_index, generator, popular_order
 from docs import SiteSwaggerRenderPlugin
 from routes.generate import generate_profiles
-from routes.items import get_item_by_id, get_item_by_name, get_items_batch, list_items
+from routes.items import (
+    get_item_by_id,
+    get_item_by_name,
+    get_item_popularity,
+    get_items_batch,
+    list_items,
+)
 from routes.search import search_items
 
 
@@ -23,7 +29,16 @@ async def index() -> dict:
 cors_config = CORSConfig(
     allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app = Litestar(
-    route_handlers=[index, search_items, generate_profiles, list_items, get_items_batch, get_item_by_id, get_item_by_name],
+    route_handlers=[
+        index,
+        search_items,
+        generate_profiles,
+        list_items,
+        get_items_batch,
+        get_item_by_id,
+        get_item_popularity,
+        get_item_by_name,
+    ],
     openapi_config=OpenAPIConfig(
         title="Steam Style API",
         version="1.0.0",

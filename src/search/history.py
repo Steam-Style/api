@@ -32,6 +32,11 @@ def day_key(day: date) -> int:
     return int(day.strftime("%Y%m%d"))
 
 
+def key_day(key: int) -> date:
+    """The day of a number like 20261128"""
+    return date(key // 10000, key // 100 % 100, key % 100)
+
+
 class PopularityHistory:
     """
     The saved days of the popular order: for each item and day, its place among every item and among the items of its
@@ -74,3 +79,22 @@ class PopularityHistory:
 
         logger.info("Saved the popular order of %d items for %s", len(ranks), day)
         return True
+
+    def days(self, item_id: int) -> list[tuple[date, int, int]]:
+        """
+        An item's saved places, oldest day first: the day, its place among every item and among its category. Empty
+        when nothing is saved for it, or nothing is saved yet.
+        """
+        if self.path is None or not self.path.is_file():
+            return []
+
+        try:
+            with closing(sqlite3.connect(self.path, timeout=TIMEOUT_SECONDS)) as connection:
+                rows = connection.execute(
+                    "SELECT day, rank, category_rank FROM places WHERE item_id = ? ORDER BY day", (item_id,)
+                ).fetchall()
+        except sqlite3.Error:
+            logger.exception("Could not read the popularity of %d", item_id)
+            return []
+
+        return [(key_day(day), rank, category_rank) for day, rank, category_rank in rows]

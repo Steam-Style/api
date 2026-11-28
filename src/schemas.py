@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import BaseModel, Field
 
 EXAMPLE_ASSETS = "https://shared.fastly.steamstatic.com/community_assets/images/items/534380"
@@ -268,6 +270,26 @@ class ItemBatch(BaseModel):
     """
 
     items: list[Item]
+
+
+class PopularityDay(BaseModel):
+    """
+    Where an item stood in the Points Shop's popular order on one day.
+    """
+
+    day: date = Field(description="The day, in UTC", examples=["2026-11-28"])
+    rank: int = Field(description="Place among every item, 1 being the most popular", examples=[4213])
+    category_rank: int = Field(
+        description="Place among the items of the same category, 1 being the most popular", examples=[12])
+
+
+class Popularity(BaseModel):
+    """
+    An item's place in the Points Shop's popular order, once a day.
+    """
+
+    item_id: int = Field(description="Item ID", examples=[198096])
+    days: list[PopularityDay] = Field(description="One entry per saved day, oldest first")
 
 
 class ItemSummary(BaseModel):

@@ -37,8 +37,8 @@ siglip_embedder = SiglipEmbedder(
     model_name=settings.MODEL_NAME, device=settings.DEVICE, load_vision=False)
 qdrant_client = QdrantClient(url=settings.DATABASE_URL, timeout=10)
 app_index = AppIndex(qdrant_client, settings.COLLECTION_NAME)
-popular_order = PopularOrder(
-    qdrant_client, settings.COLLECTION_NAME, PopularityHistory(settings.POPULARITY_HISTORY_PATH))
+popularity_history = PopularityHistory(settings.POPULARITY_HISTORY_PATH)
+popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME, popularity_history)
 owned_games = OwnedGames(settings.STEAM_API_KEY)
 generator = Generator(
     qdrant_client,

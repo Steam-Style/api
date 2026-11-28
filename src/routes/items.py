@@ -6,14 +6,15 @@ import logging
 from typing import Any, cast
 
 from litestar import get
+from litestar.datastructures import CacheControlHeader
 from litestar.exceptions import HTTPException
 from litestar.openapi import ResponseSpec
 from litestar.params import Parameter
 from litestar.response import Redirect
 
-from clients import qdrant_client
+from clients import popularity_history, qdrant_client
 from config import settings
-from schemas import Error, Item, ItemBatch, ItemList
+from schemas import Error, Item, ItemBatch, ItemList, Popularity
 from search.ranking import find_item_by_name
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,30 @@ def get_item_by_id(
         raise HTTPException(status_code=404, detail="Item not found")
 
     return cast(dict[str, Any], results[0].payload)
+
+
+@get(
+    "/item/{item_id:int}/popularity",
+    tags=["Items"],
+    sync_to_thread=True,
+    cache_control=CacheControlHeader(max_age=3600, public=True),
+    summary="Get an item's popularity",
+    response_description="The item's place on each saved day",
+    description=(
+        "Where the item has stood in the Points Shop's own popular order, the order of its \"Popular\" rows, once a "
+        "day since the history began. Days before the item was listed, or before the history began, aren't there."
+    ),
+)
+def get_item_popularity(
+    item_id: int = Parameter(description="Item ID, the same as its ID in the Points Shop"),
+) -> Popularity:
+    return {
+        "item_id": item_id,
+        "days": [
+            {"day": day, "rank": rank, "category_rank": category_rank}
+            for day, rank, category_rank in popularity_history.days(item_id)
+        ],
+    }
 
 
 @get(
