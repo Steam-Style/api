@@ -5,6 +5,7 @@ generator, plus what the collection supports and the embedding of search text.
 
 import logging
 import time
+from array import array
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -88,12 +89,15 @@ def collection_features() -> CollectionFeatures:
 
 
 @lru_cache(maxsize=TEXT_CACHE_SIZE)
-def _text_embedding(text: str) -> tuple[float, ...]:
-    """Embeds a search, kept for the next page of results or the next person searching the same. Failures aren't kept"""
+def _text_embedding(text: str) -> array:
+    """
+    Embeds a search, kept for the next page of results or the next person searching the same. Failures aren't kept.
+    It's kept as the 32-bit floats the model returns, an eighth of the memory of the same numbers as Python floats
+    """
     embedding = siglip_embedder.get_text_embedding(text)
     if embedding is None:
         raise ValueError("The model returned no embedding")
-    return tuple(embedding)
+    return array("f", embedding)
 
 
 def get_text_embedding(text: str) -> Embedding | None:
@@ -105,7 +109,7 @@ def get_text_embedding(text: str) -> Embedding | None:
         return None
 
     try:
-        return list(_text_embedding(text.lower()))
+        return _text_embedding(text.lower()).tolist()
     except Exception as e:
         logger.error("Error getting text embedding: %s", e)
         return None
