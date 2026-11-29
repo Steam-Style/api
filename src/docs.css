@@ -53,13 +53,252 @@ a {
 }
 
 .site-header__inner {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 24px;
   max-width: 1600px;
   height: 56px;
   margin: 0 auto;
   padding: 0 16px;
+}
+
+.site-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-nav {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-nav a,
+.site-menu__panel a {
+  text-decoration: none;
+}
+
+.site-nav a {
+  position: relative;
+  padding: 8px;
+  color: rgba(199, 213, 224, 0.8);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: color 150ms;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current="page"] {
+  color: #ffffff;
+}
+
+.site-nav a[aria-current="page"]::after {
+  position: absolute;
+  right: 8px;
+  bottom: -9px;
+  left: 8px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--primary);
+  content: "";
+}
+
+.site-search {
+  position: relative;
+  display: none;
+  width: 192px;
+  min-width: 0;
+  margin: 0;
+}
+
+.site-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.site-search input {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px 0 32px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background: rgba(49, 98, 130, 0.4);
+  color: #ffffff;
+  font: inherit;
+  font-size: 14px;
+  transition: background-color 150ms;
+}
+
+.site-search input::placeholder {
+  color: var(--muted);
+}
+
+.site-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.site-search input:focus {
+  background: rgba(49, 98, 130, 0.6);
+  box-shadow: 0 0 0 1px rgba(102, 192, 244, 0.6);
+}
+
+.site-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.site-donate {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 2px;
+  background: rgba(255, 107, 139, 0.15);
+  box-shadow: 0 0 0 1px rgba(255, 107, 139, 0.3);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms;
+}
+
+.site-donate:hover {
+  background: rgba(255, 107, 139, 0.25);
+}
+
+.site-donate svg {
+  width: 14px;
+  height: 14px;
+  fill: #ff6b8b;
+  color: #ff6b8b;
+  transition: transform 150ms;
+}
+
+.site-donate:hover svg {
+  transform: scale(1.1);
+}
+
+.site-icon-button,
+.site-menu summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms;
+}
+
+.site-icon-button {
+  display: none;
+}
+
+.site-icon-button:hover,
+.site-menu summary:hover,
+.site-menu[open] summary {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.site-icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.site-menu summary {
+  list-style: none;
+}
+
+.site-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.site-menu summary svg {
+  width: 20px;
+  height: 20px;
+}
+
+.site-menu__panel {
+  position: absolute;
+  top: 52px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: var(--header);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.site-menu__panel a {
+  padding: 10px 12px;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.site-menu__panel a:hover,
+.site-menu__panel a[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+@media (min-width: 768px) {
+  .site-header__inner {
+    padding: 0 24px;
+  }
+
+  .site-nav,
+  .site-donate,
+  .site-icon-button {
+    display: flex;
+  }
+
+  .site-menu {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-nav a {
+    padding: 8px 12px;
+  }
+
+  .site-nav a[aria-current="page"]::after {
+    right: 12px;
+    left: 12px;
+  }
+
+  .site-search {
+    display: block;
+  }
+}
+
+@media (min-width: 1280px) {
+  .site-search {
+    width: 320px;
+  }
 }
 
 .site-badge {
