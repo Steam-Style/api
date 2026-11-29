@@ -16,6 +16,7 @@ from routes.items import (
     get_item_by_name,
     get_item_popularity,
     get_items_batch,
+    list_added_items,
     list_items,
 )
 from routes.search import count_items, search_items
@@ -35,6 +36,7 @@ app = Litestar(
         count_items,
         generate_profiles,
         list_items,
+        list_added_items,
         get_items_batch,
         get_item_by_id,
         get_item_popularity,

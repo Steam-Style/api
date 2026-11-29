@@ -19,6 +19,7 @@ It's public at [api.steam.style](https://api.steam.style) and free to use withou
 | `GET /item/{item_id}/popularity` | Where an item stood in the Points Shop's popular order, day by day         |
 | `GET /item/{app_id}/{item_name}` | One item by its game and exact name                                        |
 | `GET /items/batch?id=1&id=2`     | Up to 50 items at once                                                     |
+| `GET /items/added?since=...`     | Items found since a given time, like new releases                          |
 | `GET /items`                     | Every item, page by page                                                   |
 
 Item IDs are the same as in the Points Shop, so an item's page on Steam is `https://store.steampowered.com/points/shop/reward/{item_id}`.

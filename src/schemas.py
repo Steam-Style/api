@@ -117,6 +117,23 @@ class App(BaseModel):
         description="URL of the app icon",
         examples=["https://shared.fastly.steamstatic.com/community_assets/images/apps/534380/4036cc941abaeeed5ee8bd433ca69388723f7f19.jpg"],
     )
+    type: str | None = Field(
+        default=None,
+        description=(
+            "Steam's type for the app, like `Game`, or `Config` for Steam's sales and events. Only on items added or "
+            "changed since November 2026"
+        ),
+        examples=["Game"],
+    )
+    content_descriptors: list[int] = Field(
+        default_factory=list,
+        description=(
+            "Steam's content descriptors for the app: 1 some nudity or sexual content, 2 frequent violence or gore, "
+            "3 adult only sexual content, 4 frequent nudity or sexual content, 5 general mature content. Only on items "
+            "added or changed since November 2026"
+        ),
+        examples=[[2, 5]],
+    )
 
 
 class MarketLinks(BaseModel):
@@ -170,6 +187,11 @@ class Timestamps(BaseModel):
     usable_duration_seconds: int = Field(description="How long the item lasts after buying it, 0 for forever", examples=[0])
     removed_at: str | None = Field(
         default=None, description="When the item was found to be gone from the Points Shop", examples=[None])
+    added_at: str | None = Field(
+        default=None,
+        description="When Steam Style first found the item, null for items found before November 2026",
+        examples=["2026-11-29T14:02:11Z"],
+    )
 
 
 class ProfilePart(Assets):
@@ -320,6 +342,16 @@ class ItemSummary(BaseModel):
 
     id: int = Field(description="Item ID", examples=[198096])
     updated_at: str | None = Field(description="When Steam last changed the item", examples=["2026-04-02T20:43:19Z"])
+
+
+class AddedItems(BaseModel):
+    """
+    A page of items Steam Style found since a given time.
+    """
+
+    items: list[Item]
+    next_cursor: int | None = Field(
+        description="Pass as `cursor` to get the next page, null on the last page", examples=[None])
 
 
 class ItemList(BaseModel):

@@ -3,6 +3,7 @@ The routes for single items, batches of items and the whole catalogue.
 """
 
 import logging
+from datetime import datetime
 from typing import Any, cast
 
 from litestar import get
@@ -11,13 +12,16 @@ from litestar.exceptions import HTTPException
 from litestar.openapi import ResponseSpec
 from litestar.params import Parameter
 from litestar.response import Redirect
+from qdrant_client import models
 
 from clients import popularity_history, qdrant_client
 from config import settings
-from schemas import Error, Item, ItemBatch, ItemList, Popularity
+from schemas import AddedItems, Error, Item, ItemBatch, ItemList, Popularity
 from search.ranking import find_item_by_name
 
 logger = logging.getLogger(__name__)
+
+SINCE = Parameter(description="Only items found at or after this time, like `2026-11-29T12:00:00Z`")
 
 
 @get(
@@ -137,6 +141,45 @@ def get_items_batch(
 
     found = {int(point.id): point.payload for point in results}
     return {"items": [found[item_id] for item_id in wanted if item_id in found]}
+
+
+@get(
+    "/items/added",
+    tags=["Items"],
+    sync_to_thread=True,
+    summary="List newly found items",
+    response_description="A page of items found since the given time",
+    description=(
+        "Items Steam Style found in the Points Shop since a given time, like new releases for a feed. Items are found "
+        "within about an hour of Steam adding them. Pages aren't in any particular order: start without a cursor, then "
+        "pass the `next_cursor` of each page to get the next one, until it's null."
+    ),
+)
+def list_added_items(
+    since: datetime = SINCE,
+    cursor: int | None = Parameter(
+        default=None, ge=0, description="Where to continue from, the `next_cursor` of the previous page"),
+    limit: int = Parameter(default=100, ge=1, le=500, description="Items per page"),
+) -> AddedItems:
+    try:
+        points, next_cursor = qdrant_client.scroll(
+            collection_name=settings.COLLECTION_NAME,
+            scroll_filter=models.Filter(
+                must=[models.FieldCondition(key="timestamps.added_at", range=models.DatetimeRange(gte=since))]),
+            offset=cursor,
+            limit=limit,
+            with_payload=True,
+            with_vectors=False,
+        )
+    except Exception as e:
+        logger.exception("Scroll error")
+        raise HTTPException(
+            status_code=500, detail=f"Database error: {e!s}") from e
+
+    return {
+        "items": [cast(dict[str, Any], point.payload) for point in points],
+        "next_cursor": cast(int | None, next_cursor),
+    }
 
 
 @get(
