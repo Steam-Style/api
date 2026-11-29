@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     DATABASE_URL: str
     COLLECTION_NAME: str = "Steam-Style-Items"
+    APPS_COLLECTION_NAME: str = "Steam-Style-Apps"
     MODEL_NAME: str = "google/siglip2-base-patch16-224"
     DEVICE: str = "cpu"
     STEAM_API_KEY: str | None = None

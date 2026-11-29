@@ -10,14 +10,16 @@ It's public at [api.steam.style](https://api.steam.style) and free to use withou
 
 ## Endpoints
 
-| Endpoint                         | What it does                                                     |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `GET /search`                    | Search by text, colors or a similar item, or browse with filters |
-| `POST /generate`                 | Put whole profiles together                                      |
-| `GET /item/{item_id}`            | One item                                                         |
-| `GET /item/{app_id}/{item_name}` | One item by its game and exact name                              |
-| `GET /items/batch?id=1&id=2`     | Up to 50 items at once                                           |
-| `GET /items`                     | Every item, page by page                                         |
+| Endpoint                         | What it does                                                               |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `GET /search`                    | Search by text, colors or a similar item, or browse with filters           |
+| `GET /search/count`              | How many items pass the filters, and what each property filter would leave |
+| `POST /generate`                 | Put whole profiles together                                                |
+| `GET /item/{item_id}`            | One item                                                                   |
+| `GET /item/{item_id}/popularity` | Where an item stood in the Points Shop's popular order, day by day         |
+| `GET /item/{app_id}/{item_name}` | One item by its game and exact name                                        |
+| `GET /items/batch?id=1&id=2`     | Up to 50 items at once                                                     |
+| `GET /items`                     | Every item, page by page                                                   |
 
 Item IDs are the same as in the Points Shop, so an item's page on Steam is `https://store.steampowered.com/points/shop/reward/{item_id}`.
 
@@ -27,7 +29,7 @@ Item IDs are the same as in the Points Shop, so an item's page on Steam is `http
 
 The query is read for words that describe the kind of item, so "animated cat avatar" looks for animated avatars of cats, and names of games are recognised, so items from that game rank higher. Items named like the query rank higher too. Turn this off with `parse=false`.
 
-Without a query you're browsing, sorted by `sort`, which is the Points Shop's own popular order unless you pick another. Filters like `category`, `app_id`, `animated` and `tiled` work either way.
+Without a query you're browsing, sorted by `sort`, which is the Points Shop's own popular order unless you pick another. `adult=false` leaves out items from games Steam marks as Adult Only Sexual Content or Frequent Nudity or Sexual Content. Filters like `category`, `app_id`, `animated` and `tiled` work either way.
 
 ### Generate
 
@@ -67,6 +69,7 @@ Set these as environment variables.
 | ------------------------- | ---------------------------------- | --------------------------------------------------------------------------- |
 | `DATABASE_URL`            | required                           | Where Qdrant is                                                             |
 | `COLLECTION_NAME`         | `Steam-Style-Items`                | The collection to read, the one ingestion fills                             |
+| `APPS_COLLECTION_NAME`    | `Steam-Style-Apps`                 | The games ingestion keeps, for leaving out adult content                    |
 | `DEVICE`                  | `cpu`                              | Where the model runs, like `cuda`                                           |
 | `MODEL_NAME`              | `google/siglip2-base-patch16-224`  | The embedding model, must match ingestion's                                 |
 | `STEAM_API_KEY`           | none                               | A [Steam Web API key](https://steamcommunity.com/dev/apikey), for `owner`   |

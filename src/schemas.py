@@ -264,6 +264,27 @@ class SearchResults(BaseModel):
     )
 
 
+class PropertyCounts(BaseModel):
+    """
+    How many items a property filter would leave, with every other filter as it is.
+    """
+
+    only: int = Field(description="With `true`, the items that have the property", examples=[1840])
+    hide: int = Field(description="With `false`, the items that don't", examples=[10610])
+
+
+class SearchCount(BaseModel):
+    """
+    How many items pass the filters, and what each property filter would leave. A property filter that would leave
+    none of them, or all of them, can't change the results.
+    """
+
+    total: int = Field(description="How many items pass the filters", examples=[12450])
+    animated: PropertyCounts
+    tiled: PropertyCounts
+    transparent: PropertyCounts
+
+
 class ItemBatch(BaseModel):
     """
     Several items, fetched by ID.

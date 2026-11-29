@@ -38,6 +38,9 @@ class SearchRequest(BaseModel):
     owned: list[int] | None = Field(
         default=None, description="The games an account owns, for only items it can buy. None=everything")
     max_points: int | None = Field(default=None, description="Only items that cost at most this many points")
+    adult: bool | None = Field(
+        default=None, description="True=only items of adult apps, False=leave them out, None=all")
+    adult_apps: list[int] | None = Field(default=None, description="The apps Steam marks as adult, for adult")
 
 
 def build_query_filter(data: SearchRequest) -> models.Filter:
@@ -113,6 +116,10 @@ def build_query_filter(data: SearchRequest) -> models.Filter:
         must_conditions.append(
             models.FieldCondition(key="item.point_cost", range=models.Range(lte=data.max_points))
         )
+
+    if data.adult is not None and data.adult_apps is not None:
+        adult = models.FieldCondition(key="app.id", match=models.MatchAny(any=data.adult_apps))
+        (must_conditions if data.adult else must_not_conditions).append(adult)
 
     return models.Filter(
         must=must_conditions if must_conditions else None,

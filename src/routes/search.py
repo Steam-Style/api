@@ -11,16 +11,24 @@ from litestar.openapi import ResponseSpec
 from litestar.params import Parameter
 from qdrant_client import models
 
-from clients import app_index, collection_features, owned_apps, popular_order
-from schemas import Error, SearchResults
+from clients import (
+    adult_apps,
+    app_index,
+    collection_features,
+    owned_apps,
+    popular_order,
+)
+from schemas import Error, SearchCount, SearchResults
 from search.cache import SearchCache
 from search.filters import SearchRequest, build_query_filter
 from search.links import parse_reference
 from search.owners import STEAMID_MAX, STEAMID_MIN
 from search.parsing import CATEGORIES, parse_query
 from search.ranking import (
+    PROPERTY_FILTERS,
     boost_conditions,
     build_prefetch,
+    count_filters,
     find_emoticon,
     find_item_by_name,
     matching_items,
@@ -37,6 +45,54 @@ MAX_OFFSET = 10_000
 POPULAR_SORTS = ("popular", "least_popular")
 
 search_cache = SearchCache(SEARCH_CACHE_SECONDS, SEARCH_CACHE_SIZE)
+count_cache = SearchCache(SEARCH_CACHE_SECONDS, SEARCH_CACHE_SIZE)
+
+APP_ID = Parameter(default=None, ge=0, description="Only items from this Steam app")
+CATEGORY = Parameter(
+    default=None,
+    description=(
+        "Only items from this category. Repeat for several. One of `avatars`, `avatar frames`, "
+        "`profile backgrounds`, `mini-profile backgrounds`, `game profiles`, `emoticons`, `animated stickers`, "
+        "`chat effects`, `steam deck keyboards` or `steam startup movies`. Leave it out or use `all` for "
+        "every category, an empty value returns nothing"
+    ),
+)
+ANIMATED = Parameter(default=None, description="`true` for only animated items, `false` to leave them out")
+TILED = Parameter(default=None, description="`true` for only tiled backgrounds, `false` to leave them out")
+TRANSPARENT = Parameter(
+    default=None, description="`true` for only items with transparent parts, `false` to leave them out")
+SOLD_SEPARATELY = Parameter(
+    default=None,
+    description=(
+        "`true` for only items you can buy on their own, `false` for only items that come with a game profile "
+        "or aren't sold to everyone"
+    ),
+)
+INCLUDE_UNAVAILABLE = Parameter(
+    default=False,
+    description="`true` to also return items the Points Shop no longer sells, which are left out by default")
+MAX_POINTS = Parameter(
+    default=None, ge=0, description="Only items that cost at most this many points, `0` for free items")
+OWNER = Parameter(
+    default=None, ge=STEAMID_MIN, le=STEAMID_MAX,
+    description=(
+        "SteamID64 of an account, for only items it can buy on their own. Steam sells a game's static "
+        "backgrounds and emoticons only to people who own the game. The account's game details have to be "
+        "public, when they're private every such item is left out"
+    ),
+)
+ADULT = Parameter(
+    default=None,
+    description=(
+        "`false` to leave out items from games Steam marks as Adult Only Sexual Content or Frequent Nudity or Sexual "
+        "Content, `true` for only those. Leave it out for every item"
+    ),
+)
+
+
+def _adult_apps(adult: bool | None) -> list[int] | None:
+    """The apps Steam marks as adult, when the search filters by them"""
+    return sorted(adult_apps.get()) if adult is not None else None
 
 
 def _search(
@@ -55,6 +111,7 @@ def _search(
     include_unavailable: bool,
     max_points: int | None,
     owner: int | None,
+    adult: bool | None,
     parse: bool,
 ) -> dict[str, Any]:
     """Searches the catalogue, see search_items"""
@@ -141,6 +198,8 @@ def _search(
         include_unavailable=include_unavailable,
         owned=sorted(owned or ()) if owner is not None else None,
         max_points=max_points,
+        adult=adult,
+        adult_apps=_adult_apps(adult),
     )
 
     normalized_categories = [
@@ -230,20 +289,11 @@ def search_items(
     similar_to: int | None = Parameter(
         default=None, ge=0,
         description="ID of an item to find lookalikes of. The item itself is left out"),
-    app_id: int | None = Parameter(
-        default=None, ge=0, description="Only items from this Steam app"),
+    app_id: int | None = APP_ID,
     color: list[str] | None = Parameter(
         default=None, max_items=MAX_SEARCH_COLORS,
         description="Hex color to match, like `#1a9fff` or `1a9fff`. Repeat to match several colors, up to 10"),
-    category: list[str] | None = Parameter(
-        default=None,
-        description=(
-            "Only items from this category. Repeat for several. One of `avatars`, `avatar frames`, "
-            "`profile backgrounds`, `mini-profile backgrounds`, `game profiles`, `emoticons`, `animated stickers`, "
-            "`chat effects`, `steam deck keyboards` or `steam startup movies`. Leave it out or use `all` for "
-            "every category, an empty value returns nothing"
-        ),
-    ),
+    category: list[str] | None = CATEGORY,
     limit: int = Parameter(default=10, ge=1, le=100, description="How many results to return"),
     offset: int = Parameter(
         default=0, ge=0, le=MAX_OFFSET, description="How many results to skip, for paging, up to 10,000"),
@@ -254,32 +304,14 @@ def search_items(
             "`newest`, `oldest`, `updated` or `random`. Searches are always ordered by best match"
         ),
     ),
-    animated: bool | None = Parameter(
-        default=None, description="`true` for only animated items, `false` to leave them out"),
-    tiled: bool | None = Parameter(
-        default=None, description="`true` for only tiled backgrounds, `false` to leave them out"),
-    transparent: bool | None = Parameter(
-        default=None, description="`true` for only items with transparent parts, `false` to leave them out"),
-    sold_separately: bool | None = Parameter(
-        default=None,
-        description=(
-            "`true` for only items you can buy on their own, `false` for only items that come with a game profile "
-            "or aren't sold to everyone"
-        ),
-    ),
-    include_unavailable: bool = Parameter(
-        default=False,
-        description="`true` to also return items the Points Shop no longer sells, which are left out by default"),
-    max_points: int | None = Parameter(
-        default=None, ge=0, description="Only items that cost at most this many points, `0` for free items"),
-    owner: int | None = Parameter(
-        default=None, ge=STEAMID_MIN, le=STEAMID_MAX,
-        description=(
-            "SteamID64 of an account, for only items it can buy on their own. Steam sells a game's static "
-            "backgrounds and emoticons only to people who own the game. The account's game details have to be "
-            "public, when they're private every such item is left out"
-        ),
-    ),
+    animated: bool | None = ANIMATED,
+    tiled: bool | None = TILED,
+    transparent: bool | None = TRANSPARENT,
+    sold_separately: bool | None = SOLD_SEPARATELY,
+    include_unavailable: bool = INCLUDE_UNAVAILABLE,
+    max_points: int | None = MAX_POINTS,
+    owner: int | None = OWNER,
+    adult: bool | None = ADULT,
     parse: bool = Parameter(
         default=True,
         description=(
@@ -291,7 +323,8 @@ def search_items(
 ) -> SearchResults:
     key = (
         search_query, similar_to, app_id, tuple(color or ()), tuple(category) if category is not None else None,
-        limit, offset, sort, animated, tiled, transparent, sold_separately, include_unavailable, max_points, owner, parse,
+        limit, offset, sort, animated, tiled, transparent, sold_separately, include_unavailable, max_points, owner,
+        adult, parse,
     )
     falls_back = sort in POPULAR_SORTS and not popular_order.ready
     cacheable = sort != "random" and not falls_back
@@ -301,8 +334,65 @@ def search_items(
 
     response = _search(
         search_query, similar_to, app_id, color, category, limit, offset, sort, animated, tiled, transparent,
-        sold_separately, include_unavailable, max_points, owner, parse,
+        sold_separately, include_unavailable, max_points, owner, adult, parse,
     )
     if cacheable:
         search_cache.put(key, response)
     return response
+
+
+@get(
+    "/search/count",
+    tags=["Search"],
+    sync_to_thread=True,
+    summary="Count items",
+    response_description="How many items pass the filters, and what each property filter would leave",
+    description=(
+        "How many items pass the filters, the same ones `/search` takes, and for `animated`, `tiled` and "
+        "`transparent`, how many items `true` and `false` would each leave with every other filter as it is. A "
+        "property filter that would leave none of the items, or all of them, can't change the results, like `tiled` "
+        "for avatars."
+    ),
+)
+def count_items(
+    app_id: int | None = APP_ID,
+    category: list[str] | None = CATEGORY,
+    animated: bool | None = ANIMATED,
+    tiled: bool | None = TILED,
+    transparent: bool | None = TRANSPARENT,
+    sold_separately: bool | None = SOLD_SEPARATELY,
+    include_unavailable: bool = INCLUDE_UNAVAILABLE,
+    max_points: int | None = MAX_POINTS,
+    owner: int | None = OWNER,
+    adult: bool | None = ADULT,
+) -> SearchCount:
+    key = (
+        app_id, tuple(category) if category is not None else None, animated, tiled, transparent, sold_separately,
+        include_unavailable, max_points, owner, adult,
+    )
+    cached = count_cache.get(key)
+    if cached is not None:
+        return cached
+
+    if max_points is not None and not collection_features().prices:
+        raise HTTPException(status_code=503, detail="Filtering by price isn't available yet")
+    category_values = category if category is not None else ["all"]
+    if category is not None and not [value for value in category_values if value and value.strip()]:
+        return {"total": 0, **{prop: {"only": 0, "hide": 0} for prop in PROPERTY_FILTERS}}
+
+    owned = owned_apps(owner) if owner is not None else None
+    counts = count_filters(SearchRequest(
+        app_id=app_id,
+        category=category_values,
+        animated=animated,
+        tiled=tiled,
+        transparent=transparent,
+        sold_separately=sold_separately,
+        include_unavailable=include_unavailable,
+        owned=sorted(owned or ()) if owner is not None else None,
+        max_points=max_points,
+        adult=adult,
+        adult_apps=_adult_apps(adult),
+    ))
+    count_cache.put(key, counts)
+    return counts

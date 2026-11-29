@@ -17,7 +17,7 @@ from clients import (
     qdrant_client,
 )
 from config import settings
-from search.filters import SearchRequest, sort_query
+from search.filters import SearchRequest, build_query_filter, sort_query
 from search.parsing import ParsedQuery
 
 BOOST_RANK_CONSTANT = 10
@@ -26,6 +26,7 @@ APP_BOOST = 3.0
 NAME_PHRASE_BOOST = 3.0
 NAME_WORD_BOOST = 1.5
 EMOTICON_CANDIDATES = 200
+PROPERTY_FILTERS = ("animated", "tiled", "transparent")
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,40 @@ def scroll_items(
             status_code=500, detail=f"Scroll failed: {e!s}") from e
 
     return [cast(dict[str, Any], p.payload) for p in results.points]
+
+
+def count_points(query_filter: models.Filter) -> int:
+    """
+    How many items pass a filter, counted exactly.
+    """
+    try:
+        return qdrant_client.count(
+            collection_name=settings.COLLECTION_NAME, count_filter=query_filter, exact=True).count
+    except Exception as e:
+        logger.exception("Count error")
+        raise HTTPException(status_code=500, detail=f"Count failed: {e!s}") from e
+
+
+def count_filters(data: SearchRequest) -> dict[str, Any]:
+    """
+    How many items pass the filters of a search, and for each property filter, how many items `true` and `false` would
+    each leave with every other filter as it is. Filters that come out the same are counted once.
+    """
+    counted: dict[str, int] = {}
+
+    def count(query_filter: models.Filter) -> int:
+        key = query_filter.model_dump_json()
+        if key not in counted:
+            counted[key] = count_points(query_filter)
+        return counted[key]
+
+    counts: dict[str, Any] = {"total": count(build_query_filter(data))}
+    for prop in PROPERTY_FILTERS:
+        base = build_query_filter(data.model_copy(update={prop: None}))
+        having = count(models.Filter(
+            must=[base, models.FieldCondition(key=f"item.{prop}", match=models.MatchValue(value=True))]))
+        counts[prop] = {"only": having, "hide": count(base) - having}
+    return counts
 
 
 def popular_items(
