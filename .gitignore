@@ -11,3 +11,4 @@ wheels/
 
 # Local settings
 .env
+.env.*

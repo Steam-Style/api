@@ -10,3 +10,5 @@ __pycache__/
 .vscode/
 .DS_Store
 Thumbs.db
+.env
+.env.*

@@ -25,6 +25,7 @@ COLLECTION_CHECK_SECONDS = 600
 TEXT_CACHE_SIZE = 1024
 
 logger = logging.getLogger(__name__)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 color_embedder = ColorEmbedder(
     hue_bins=settings.COLOR_HUE_BINS,
     sat_bins=settings.COLOR_SAT_BINS,
