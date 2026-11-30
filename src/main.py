@@ -8,7 +8,7 @@ from litestar.config.cors import CORSConfig
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Contact, Tag
 
-from clients import adult_apps, app_index, generator, popular_order
+from clients import adult_apps, app_index, event_apps, generator, popular_order
 from docs import SiteSwaggerRenderPlugin
 from routes.generate import generate_profiles
 from routes.items import (
@@ -69,6 +69,7 @@ app = Litestar(
         generator.catalogue.load_in_background,
         popular_order.start,
         adult_apps.refresh_in_background,
+        event_apps.refresh_in_background,
     ],
 )
 

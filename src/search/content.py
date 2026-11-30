@@ -1,28 +1,31 @@
 """
-Which apps Steam marks as adult, read from the apps collection the ingestion keeps, so their items can be left out of
-searches without writing anything to the items.
+Sets of apps read from the apps collection the ingestion keeps: the ones Steam marks as adult, so their items can be left
+out of searches, and Steam's own sales and events, whose items anyone can buy. Nothing is written to the items.
 """
 
 import logging
 import threading
 import time
+from typing import Any
 
 from qdrant_client import QdrantClient
 
 ADULT_DESCRIPTORS = frozenset({3, 4})
+EVENT_APP_TYPE = "Config"
 REFRESH_SECONDS = 3600
 PAGE_SIZE = 5000
 
 logger = logging.getLogger(__name__)
 
 
-class AdultApps:
+class AppSet:
     """
-    The apps whose Steam content descriptors include Adult Only Sexual Content (3) or Frequent Nudity or Sexual Content
-    (4). Some Nudity or Sexual Content (1), Frequent Violence or Gore (2) and General Mature Content (5) don't count, so
-    games like Cyberpunk 2077 stay. Kept in memory and read again every hour, and empty until the ingestion has filled
-    the apps collection.
+    The IDs of the apps whose stored details match `picks`. Kept in memory and read again every hour, and empty until
+    the ingestion has filled the apps collection.
     """
+
+    fields: tuple[str, ...] = ()
+    name = "apps"
 
     def __init__(self, client: QdrantClient, collection_name: str, refresh_seconds: int = REFRESH_SECONDS) -> None:
         self.client = client
@@ -32,9 +35,15 @@ class AdultApps:
         self.refreshed_at: float | None = None
         self.refreshing = threading.Lock()
 
+    def picks(self, payload: dict[str, Any]) -> bool:
+        """
+        Whether an app with these stored details belongs in the set.
+        """
+        raise NotImplementedError
+
     def refresh(self) -> None:
         """
-        Reads the content descriptors of every app again, keeping the old ones when they can't be read.
+        Reads every app again, keeping the old set when they can't be read.
         """
         ids: set[int] = set()
         offset = None
@@ -46,21 +55,21 @@ class AdultApps:
                         collection_name=self.collection_name,
                         limit=PAGE_SIZE,
                         offset=offset,
-                        with_payload=["content_descriptors"],
+                        with_payload=list(self.fields),
                         with_vectors=False,
                     )
                     for point in points:
-                        if ADULT_DESCRIPTORS.intersection((point.payload or {}).get("content_descriptors") or []):
+                        if self.picks(point.payload or {}):
                             ids.add(int(point.id))
                     if offset is None:
                         break
         except Exception:
-            logger.exception("Could not read the adult apps")
+            logger.exception("Could not read the %s", self.name)
             return
 
         self.ids = frozenset(ids)
         self.refreshed_at = time.monotonic()
-        logger.info("Loaded %d adult apps", len(ids))
+        logger.info("Loaded %d %s", len(ids), self.name)
 
     def refresh_in_background(self) -> None:
         """
@@ -81,7 +90,35 @@ class AdultApps:
 
     def get(self) -> frozenset[int]:
         """
-        The adult apps, starting a refresh in the background when they're due for one.
+        The apps in the set, starting a refresh in the background when they're due for one.
         """
         self.refresh_in_background()
         return self.ids
+
+
+class AdultApps(AppSet):
+    """
+    The apps whose Steam content descriptors include Adult Only Sexual Content (3) or Frequent Nudity or Sexual Content
+    (4). Some Nudity or Sexual Content (1), Frequent Violence or Gore (2) and General Mature Content (5) don't count, so
+    games like Cyberpunk 2077 stay.
+    """
+
+    fields = ("content_descriptors",)
+    name = "adult apps"
+
+    def picks(self, payload: dict[str, Any]) -> bool:
+        return bool(ADULT_DESCRIPTORS.intersection(payload.get("content_descriptors") or []))
+
+
+class EventApps(AppSet):
+    """
+    Steam's own sales and events, like the Summer Sale or the Steam Awards, which Steam lists as apps of type Config.
+    Nobody can own one, so their items are sold to everyone, even the static backgrounds and emoticons that otherwise
+    need the game.
+    """
+
+    fields = ("type",)
+    name = "event apps"
+
+    def picks(self, payload: dict[str, Any]) -> bool:
+        return payload.get("type") == EVENT_APP_TYPE

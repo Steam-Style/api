@@ -9,7 +9,14 @@ from litestar import post
 from litestar.exceptions import HTTPException
 from litestar.openapi import ResponseSpec
 
-from clients import app_index, color_embedder, generator, get_text_embedding, owned_apps
+from clients import (
+    app_index,
+    buyable_apps,
+    color_embedder,
+    generator,
+    get_text_embedding,
+    owned_apps,
+)
 from generator import CATEGORIES as PART_CATEGORIES
 from generator import FREE_THEMES, PARTS, GenerationError, neutral_colors, tone_words
 from generator import Request as GenerationRequest
@@ -116,7 +123,7 @@ def generate_profiles(data: GenerateRequest) -> GenerateResults:
         animated=animated,
         budget=data.budget,
         exclude=tuple(data.exclude),
-        owned=(owned or frozenset()) if data.owner is not None else None,
+        owned=buyable_apps(owned) if data.owner is not None else None,
         count=data.count,
     )
 

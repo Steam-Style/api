@@ -15,7 +15,7 @@ from steam_style_embeddings import ColorEmbedder, Embedding, SiglipEmbedder
 
 from config import settings
 from generator import Generator
-from search.content import AdultApps
+from search.content import AdultApps, EventApps
 from search.history import PopularityHistory
 from search.owners import OwnedGames, OwnedGamesError
 from search.parsing import AppIndex
@@ -40,6 +40,7 @@ siglip_embedder = SiglipEmbedder(
 qdrant_client = QdrantClient(url=settings.DATABASE_URL, timeout=10)
 app_index = AppIndex(qdrant_client, settings.COLLECTION_NAME)
 adult_apps = AdultApps(qdrant_client, settings.APPS_COLLECTION_NAME)
+event_apps = EventApps(qdrant_client, settings.APPS_COLLECTION_NAME)
 popularity_history = PopularityHistory(settings.POPULARITY_HISTORY_PATH)
 popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME, popularity_history)
 owned_games = OwnedGames(settings.STEAM_API_KEY)
@@ -116,6 +117,11 @@ def get_text_embedding(text: str) -> Embedding | None:
     except Exception as e:
         logger.error("Error getting text embedding: %s", e)
         return None
+
+
+def buyable_apps(owned: frozenset[int] | None) -> frozenset[int]:
+    """The apps whose items an account can buy: the games it owns, plus Steam's sales and events, which nobody owns"""
+    return (owned or frozenset()) | event_apps.get()
 
 
 def owned_apps(owner: int) -> frozenset[int] | None:
