@@ -69,8 +69,14 @@ class OwnedGames:
 
 
 def unowned(apps: frozenset[int] | None) -> models.Filter:
-    """The items Steam won't sell to an account with these games: static backgrounds and emoticons of other games"""
-    must_not: list[models.Condition] = [models.FieldCondition(key="item.animated", match=models.MatchValue(value=True))]
+    """
+    The items Steam won't sell to an account with these games: static backgrounds and emoticons of other games. Tiled
+    backgrounds are sold to anyone, like animated ones.
+    """
+    must_not: list[models.Condition] = [
+        models.FieldCondition(key="item.animated", match=models.MatchValue(value=True)),
+        models.FieldCondition(key="item.tiled", match=models.MatchValue(value=True)),
+    ]
     if apps:
         must_not.append(models.FieldCondition(key="app.id", match=models.MatchAny(any=sorted(apps))))
     return models.Filter(
