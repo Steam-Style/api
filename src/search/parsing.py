@@ -145,6 +145,7 @@ ROMAN_NUMERALS = {"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": 
 SUBTITLE = re.compile(r":|\s[-–—]\s")
 MIN_APP_NAME_LENGTH = 4
 MIN_ABBREVIATION_LENGTH = 3
+MIN_JOINED_NAME_LENGTH = 6
 MAX_APP_NAME_WORDS = 8
 COMMON_NAME_APPS = 5
 KNOWN_REVIEWS = 1_000
@@ -312,6 +313,7 @@ class AppIndex:
         self.refresh_seconds = refresh_seconds
         self.names: dict[str, list[App]] = {}
         self.abbreviations: dict[str, list[App]] = {}
+        self.joined: dict[str, list[App]] = {}
         self.apps: dict[int, str] = {}
         self.reviews: dict[int, int] = {}
         self.refreshed_at = 0.0
@@ -355,6 +357,7 @@ class AppIndex:
             return
 
         self.names, self.abbreviations = build_lookups(apps, items, self.reviews)
+        self.joined = joined_lookup(self.names, self.reviews)
         self.apps = apps
         self.refreshed_at = time.monotonic()
 
@@ -366,6 +369,7 @@ class AppIndex:
             if stale:
                 self.reviews_fetched_at = time.monotonic()
             self.names, self.abbreviations = build_lookups(apps, items, self.reviews)
+            self.joined = joined_lookup(self.names, self.reviews)
 
         logger.info("Loaded %d names and %d short forms of %d apps", len(self.names), len(self.abbreviations), len(apps))
 
@@ -402,6 +406,8 @@ class AppIndex:
                 key = " ".join(words[start:start + length])
                 if key in self.names:
                     return start, start + length, self.names[key], False
+                if key.replace(" ", "") in self.joined:
+                    return start, start + length, self.joined[key.replace(" ", "")], False
                 if length == 1 and key in self.abbreviations:
                     return start, start + 1, self.abbreviations[key], True
 
@@ -441,6 +447,21 @@ def fetch_review_counts(app_ids: list[int]) -> dict[int, int]:
                 counts.setdefault(app_id, 0)
 
     return counts
+
+
+def joined_lookup(names: dict[str, list[App]], reviews: dict[int, int]) -> dict[str, list[App]]:
+    """
+    The names of more than one word again with their spaces taken out, so "dyinglight 2" still finds Dying Light 2.
+    Only games plenty of people know count, since a joined name like "nightlight" is otherwise more likely the word,
+    and short joined names and ones that are already a name are left out.
+    """
+    joined: dict[str, list[App]] = {}
+    for key, found in names.items():
+        compact = key.replace(" ", "")
+        known = [app for app in found if reviews.get(app[0], 0) >= KNOWN_REVIEWS]
+        if " " in key and known and len(compact) >= MIN_JOINED_NAME_LENGTH and compact not in names:
+            joined.setdefault(compact, known)
+    return joined
 
 
 def build_lookups(
