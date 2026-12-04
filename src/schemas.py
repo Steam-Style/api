@@ -365,6 +365,99 @@ class ItemList(BaseModel):
         description="Pass as `cursor` to get the next page, null on the last page", examples=[198097])
 
 
+class AppCategory(BaseModel):
+    """
+    How many items of one kind an app has.
+    """
+
+    category: str = Field(description="Item category", examples=["emoticons"])
+    items: int = Field(description="Items of this kind", examples=[9])
+    for_sale: int = Field(description="How many of them the Points Shop still sells", examples=[9])
+
+
+class AppOverview(BaseModel):
+    """
+    A game or Steam event with items in the Points Shop.
+    """
+
+    id: int = Field(description="Steam app ID", examples=[534380])
+    name: str = Field(description="App name", examples=["Dying Light 2 Stay Human"])
+    icon: str | None = Field(
+        description="URL of the app icon",
+        examples=["https://shared.fastly.steamstatic.com/community_assets/images/apps/534380/4036cc941abaeeed5ee8bd433ca69388723f7f19.jpg"],
+    )
+    event: bool = Field(description="Whether it's one of Steam's own sales or events rather than a game", examples=[False])
+    adult: bool = Field(
+        description="Whether Steam marks it as Adult Only Sexual Content or Frequent Nudity or Sexual Content",
+        examples=[False],
+    )
+    items: int = Field(description="How many items it has", examples=[23])
+    for_sale: int = Field(description="How many of them the Points Shop still sells", examples=[23])
+    categories: list[AppCategory] = Field(description="Its items by kind, the kind with the most first")
+    popularity_rank: int | None = Field(
+        description="The rank of its most popular item in the Points Shop's popular order, null when none is ranked",
+        examples=[412],
+    )
+    artwork: str | None = Field(
+        default=None,
+        description=(
+            "An event's official artwork: the titled picture Steam shared for it, from the front page during a seasonal "
+            "sale or from the event's own page, otherwise the artwork the Points Shop shows at the top of the app's page"
+        ),
+        examples=["https://shared.fastly.steamstatic.com/store_item_assets/steam/clusters/seasonalsales/bde830a37e773c5131fdd3c1/307d9145ec944876d3711818318fcc97bc7fd403/share_image_english.jpg"],
+    )
+    started_on: str | None = Field(
+        default=None,
+        description=(
+            "The day an event started: the day Steam gave it for some past events, otherwise the day its first item came "
+            "out. Null for games"
+        ),
+        examples=["2026-06-25"],
+    )
+    first_item_at: str | None = Field(
+        description="When its first item came out: when it was created or went on sale, whichever was earlier",
+        examples=["2026-06-25T17:00:00Z"],
+    )
+    newest_item_at: str | None = Field(
+        description="When its newest item was added to the Points Shop", examples=["2026-06-25T17:00:00Z"])
+    preview: Item | None = Field(
+        default=None,
+        description="Its most popular item, a background where it has one, to show what its items look like. Only when "
+        "asked for in lists",
+    )
+
+
+class AppList(BaseModel):
+    """
+    A page of games and events.
+    """
+
+    apps: list[AppOverview]
+    total: int = Field(description="How many apps match in total", examples=[11250])
+
+
+class UpcomingEvent(BaseModel):
+    """
+    A sale or fest on Steam's calendar that hasn't started yet.
+    """
+
+    name: str = Field(description="What Steam calls it", examples=["Winter Sale 2026"])
+    kind: str = Field(description="`sale` for seasonal sales, `fest` for themed fests, `next_fest` for Next Fest", examples=["sale"])
+    starts_on: str | None = Field(description="First day, null when Steam hasn't set the dates yet", examples=["2026-12-17"])
+    ends_on: str | None = Field(description="Last day, null when Steam hasn't set the dates yet", examples=["2027-01-04"])
+
+
+class EventOverview(BaseModel):
+    """
+    Steam's events: the ones running now, the ones coming up, and earlier ones.
+    """
+
+    current: list[AppOverview] = Field(
+        description="Events running now on Steam's calendar or with items added in the last two weeks, newest first")
+    upcoming: list[UpcomingEvent] = Field(description="Events on Steam's calendar that haven't started, soonest first")
+    past: list[AppOverview] = Field(description="Earlier events, latest first. Many of their items are still sold")
+
+
 class GenerateRequest(BaseModel):
     """
     What to build profiles around. Give at least one of `prompt`, `colors`, `keep` or `app_id`, or a `game_profile`

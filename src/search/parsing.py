@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 import httpx
 from qdrant_client import QdrantClient
 
+from search.apps import AppSummary, add_to_summaries
+
 logger = logging.getLogger(__name__)
 
 CATEGORIES = [
@@ -315,6 +317,7 @@ class AppIndex:
         self.abbreviations: dict[str, list[App]] = {}
         self.joined: dict[str, list[App]] = {}
         self.apps: dict[int, str] = {}
+        self.summaries: dict[int, AppSummary] = {}
         self.reviews: dict[int, int] = {}
         self.refreshed_at = 0.0
         self.reviews_fetched_at = -float(REVIEWS_REFRESH_SECONDS)
@@ -322,11 +325,12 @@ class AppIndex:
 
     def refresh(self) -> None:
         """
-        Reads the app and name of every item and rebuilds the lookups, then again once the review counts of new games
-        are known.
+        Reads the app and name of every item and rebuilds the lookups and app summaries, then the lookups again once
+        the review counts of new games are known.
         """
         apps: dict[int, str] = {}
         items: list[tuple[int, str]] = []
+        summaries: dict[int, AppSummary] = {}
         offset = None
 
         try:
@@ -335,7 +339,16 @@ class AppIndex:
                     collection_name=self.collection_name,
                     limit=5000,
                     offset=offset,
-                    with_payload=["app.id", "app.name", "item.name"],
+                    with_payload=[
+                        "app.id",
+                        "app.name",
+                        "app.icon",
+                        "item.name",
+                        "item.category",
+                        "item.available",
+                        "timestamps.created_at",
+                        "timestamps.available_at",
+                    ],
                     with_vectors=False,
                 )
 
@@ -344,6 +357,7 @@ class AppIndex:
                     app = payload.get("app") or {}
                     app_id, app_name = app.get("id"), app.get("name")
                     item_name = (payload.get("item") or {}).get("name")
+                    add_to_summaries(summaries, int(point.id), payload)
 
                     if isinstance(app_id, int) and app_name:
                         apps.setdefault(app_id, app_name)
@@ -359,6 +373,7 @@ class AppIndex:
         self.names, self.abbreviations = build_lookups(apps, items, self.reviews)
         self.joined = joined_lookup(self.names, self.reviews)
         self.apps = apps
+        self.summaries = summaries
         self.refreshed_at = time.monotonic()
 
         stale = time.monotonic() - self.reviews_fetched_at >= REVIEWS_REFRESH_SECONDS

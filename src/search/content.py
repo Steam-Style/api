@@ -1,6 +1,7 @@
 """
 Sets of apps read from the apps collection the ingestion keeps: the ones Steam marks as adult, so their items can be left
-out of searches, and Steam's own sales and events, whose items anyone can buy. Nothing is written to the items.
+out of searches, and Steam's own sales and events, whose items anyone can buy, with the titled artwork found for them
+and the day they started when it was set. Nothing is written to the items.
 """
 
 import logging
@@ -41,11 +42,16 @@ class AppSet:
         """
         raise NotImplementedError
 
+    def loaded(self, picked: dict[int, dict[str, Any]]) -> None:
+        """
+        Keeps more of what was read than the IDs, given the stored details of every app in the set.
+        """
+
     def refresh(self) -> None:
         """
         Reads every app again, keeping the old set when they can't be read.
         """
-        ids: set[int] = set()
+        picked: dict[int, dict[str, Any]] = {}
         offset = None
 
         try:
@@ -60,16 +66,17 @@ class AppSet:
                     )
                     for point in points:
                         if self.picks(point.payload or {}):
-                            ids.add(int(point.id))
+                            picked[int(point.id)] = point.payload or {}
                     if offset is None:
                         break
         except Exception:
             logger.exception("Could not read the %s", self.name)
             return
 
-        self.ids = frozenset(ids)
+        self.ids = frozenset(picked)
+        self.loaded(picked)
         self.refreshed_at = time.monotonic()
-        logger.info("Loaded %d %s", len(ids), self.name)
+        logger.info("Loaded %d %s", len(picked), self.name)
 
     def refresh_in_background(self) -> None:
         """
@@ -114,11 +121,40 @@ class EventApps(AppSet):
     """
     Steam's own sales and events, like the Summer Sale or the Steam Awards, which Steam lists as apps of type Config.
     Nobody can own one, so their items are sold to everyone, even the static backgrounds and emoticons that otherwise
-    need the game.
+    need the game. Events also have the titled artwork the ingestion found for them: a seasonal sale's from the front
+    page while it was on, and a fest's or the Steam Awards' from their own page. Some past events also have the day
+    they started, for those whose items don't tell it.
     """
 
-    fields = ("type",)
+    fields = ("type", "share_image", "started_on")
     name = "event apps"
+
+    def __init__(self, client: QdrantClient, collection_name: str, refresh_seconds: int = REFRESH_SECONDS) -> None:
+        super().__init__(client, collection_name, refresh_seconds)
+        self.share_images: dict[int, str] = {}
+        self.start_days: dict[int, str] = {}
 
     def picks(self, payload: dict[str, Any]) -> bool:
         return payload.get("type") == EVENT_APP_TYPE
+
+    def loaded(self, picked: dict[int, dict[str, Any]]) -> None:
+        self.share_images = {
+            app_id: payload["share_image"] for app_id, payload in picked.items() if payload.get("share_image")
+        }
+        self.start_days = {
+            app_id: payload["started_on"] for app_id, payload in picked.items() if payload.get("started_on")
+        }
+
+    def share_image_for(self, app_id: int) -> str | None:
+        """
+        The titled artwork of an event, null when the ingestion found none.
+        """
+        self.refresh_in_background()
+        return self.share_images.get(app_id)
+
+    def started_on_for(self, app_id: int) -> str | None:
+        """
+        The day an event started, like "2024-06-27", null when it wasn't set.
+        """
+        self.refresh_in_background()
+        return self.start_days.get(app_id)

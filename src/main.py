@@ -8,8 +8,17 @@ from litestar.config.cors import CORSConfig
 from litestar.openapi import OpenAPIConfig
 from litestar.openapi.spec import Contact, Tag
 
-from clients import adult_apps, app_index, event_apps, generator, popular_order
+from clients import (
+    adult_apps,
+    app_index,
+    event_apps,
+    generator,
+    points_shop_apps,
+    popular_order,
+    steam_schedule,
+)
 from docs import SiteSwaggerRenderPlugin
+from routes.apps import get_app, list_apps, list_events
 from routes.generate import generate_profiles
 from routes.items import (
     get_item_by_id,
@@ -41,6 +50,9 @@ app = Litestar(
         get_item_by_id,
         get_item_popularity,
         get_item_by_name,
+        list_apps,
+        get_app,
+        list_events,
     ],
     openapi_config=OpenAPIConfig(
         title="Steam Style API",
@@ -57,6 +69,7 @@ app = Litestar(
         tags=[
             Tag(name="Search", description="Find items by text, colors or looks, or browse the whole catalogue"),
             Tag(name="Items", description="Get single items, or list every item there is"),
+            Tag(name="Apps", description="Games and Steam events with items in the Points Shop, and Steam's calendar"),
             Tag(name="Generate", description="Put whole profiles together from a prompt, colors or items to keep"),
         ],
         path="/docs",
@@ -70,6 +83,8 @@ app = Litestar(
         popular_order.start,
         adult_apps.refresh_in_background,
         event_apps.refresh_in_background,
+        steam_schedule.refresh_in_background,
+        points_shop_apps.refresh_in_background,
     ],
 )
 

@@ -16,9 +16,11 @@ from steam_style_embeddings import ColorEmbedder, Embedding, SiglipEmbedder
 from config import settings
 from generator import Generator
 from search.content import AdultApps, EventApps
+from search.events import SteamSchedule
 from search.history import PopularityHistory
 from search.owners import OwnedGames, OwnedGamesError
 from search.parsing import AppIndex
+from search.points_shop import PointsShopApps
 from search.popularity import PopularOrder
 
 COLLECTION_CHECK_SECONDS = 600
@@ -41,6 +43,8 @@ qdrant_client = QdrantClient(url=settings.DATABASE_URL, timeout=10)
 app_index = AppIndex(qdrant_client, settings.COLLECTION_NAME)
 adult_apps = AdultApps(qdrant_client, settings.APPS_COLLECTION_NAME)
 event_apps = EventApps(qdrant_client, settings.APPS_COLLECTION_NAME)
+steam_schedule = SteamSchedule()
+points_shop_apps = PointsShopApps()
 popularity_history = PopularityHistory(settings.POPULARITY_HISTORY_PATH)
 popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME, popularity_history)
 owned_games = OwnedGames(settings.STEAM_API_KEY)
@@ -121,7 +125,12 @@ def get_text_embedding(text: str) -> Embedding | None:
 
 def buyable_apps(owned: frozenset[int] | None) -> frozenset[int]:
     """The apps whose items an account can buy: the games it owns, plus Steam's sales and events, which nobody owns"""
-    return (owned or frozenset()) | event_apps.get()
+    return (owned or frozenset()) | event_app_ids()
+
+
+def event_app_ids() -> frozenset[int]:
+    """Steam's own sales and events: the apps the Points Shop marks as events, and apps of type Config"""
+    return event_apps.get() | points_shop_apps.event_ids()
 
 
 def owned_apps(owner: int) -> frozenset[int] | None:
