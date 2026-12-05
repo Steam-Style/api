@@ -315,6 +315,9 @@ def boost_conditions(
         if getattr(parsed, prop) and getattr(data, prop) is None:
             boosts.append((models.FieldCondition(key=f"item.{prop}", match=models.MatchValue(value=True)), KIND_BOOST))
 
+    if parsed.free and data.max_points != 0:
+        boosts.append((models.FieldCondition(key="item.point_cost", range=models.Range(lte=0)), KIND_BOOST))
+
     if parsed.categories and ("all" in requested_categories or not set(requested_categories) <= set(parsed.categories)):
         boosts.append((
             models.FieldCondition(key="item.category", match=models.MatchAny(any=parsed.categories)),

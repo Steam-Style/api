@@ -266,6 +266,7 @@ class Understood(BaseModel):
     animated: bool | None = Field(description="`animated` or `static` in the query", examples=[True])
     tiled: bool | None = Field(description="`tiled` in the query", examples=[None])
     transparent: bool | None = Field(description="`transparent` in the query", examples=[None])
+    free: bool | None = Field(default=None, description="`free` in the query", examples=[None])
     categories: list[str] = Field(description="Categories named in the query", examples=[["profile backgrounds"]])
     apps: list[UnderstoodApp] = Field(description="Games named in the query")
 

@@ -41,6 +41,7 @@ PROPERTY_WORDS: dict[str, tuple[str, bool]] = {
     "tiling": ("tiled", True),
     "seamless": ("tiled", True),
     "transparent": ("transparent", True),
+    "free": ("free", True),
 }
 
 CATEGORY_PHRASES: list[tuple[tuple[str, ...], str]] = sorted(
@@ -287,6 +288,7 @@ class ParsedQuery:
     animated: bool | None = None
     tiled: bool | None = None
     transparent: bool | None = None
+    free: bool | None = None
     categories: list[str] = field(default_factory=list)
     apps: list[App] = field(default_factory=list)
 
@@ -299,6 +301,7 @@ class ParsedQuery:
             self.animated is not None
             or self.tiled is not None
             or self.transparent is not None
+            or self.free is not None
             or bool(self.categories)
             or bool(self.apps)
         )
@@ -532,12 +535,15 @@ def build_lookups(
     return {key: found for key, found in name_lookup.items() if found}, abbreviation_lookup
 
 
-def parse_query(query: str, allowed_categories: list[str], apps: AppIndex | None) -> ParsedQuery:
+def parse_query(
+    query: str, allowed_categories: list[str], apps: AppIndex | None, prices: bool = False,
+) -> ParsedQuery:
     """
     Finds the words in a query that describe the kind of item. Category words only count for categories the search
     includes anyway, so searching "avatar" among backgrounds still looks for avatars in the pictures. Game names stay
     in the text, since what a game's items look like is part of what someone searching for it wants, and short forms
-    and nicknames of games are written out.
+    and nicknames of games are written out. "free" only counts with `prices`, where the caller can act on it, and
+    otherwise stays part of what the items should look like.
     """
     words, aliased = expand_aliases(words_of(query)) if apps is not None else (words_of(query), False)
     taken: set[int] = set()
@@ -570,6 +576,8 @@ def parse_query(query: str, allowed_categories: list[str], apps: AppIndex | None
             continue
 
         name, value = PROPERTY_WORDS[word]
+        if name == "free" and not prices:
+            continue
         if getattr(parsed, name) in (None, value):
             setattr(parsed, name, value)
             taken.add(position)

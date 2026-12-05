@@ -156,13 +156,16 @@ def _search(
             "animated": None,
             "tiled": None,
             "transparent": None,
+            "free": None,
             "categories": [],
             "apps": [{"id": reference.app_id, "name": app_name}] if app_name else [],
         }
 
     if parse and search_query and search_query.strip():
         allowed = CATEGORIES if "all" in requested_categories else requested_categories
-        parsed = parse_query(search_query, allowed, app_index if app_id is None else None)
+        parsed = parse_query(
+            search_query, allowed, app_index if app_id is None else None, prices=collection_features().prices,
+        )
 
         if parsed.found:
             search_query = parsed.text or None
@@ -171,6 +174,7 @@ def _search(
                 "animated": parsed.animated,
                 "tiled": parsed.tiled,
                 "transparent": parsed.transparent,
+                "free": parsed.free,
                 "categories": parsed.categories,
                 "apps": [{"id": found_id, "name": name} for found_id, name in parsed.apps],
             }
@@ -179,6 +183,8 @@ def _search(
                 animated = parsed.animated if animated is None else animated
                 tiled = parsed.tiled if tiled is None else tiled
                 transparent = parsed.transparent if transparent is None else transparent
+                if parsed.free and max_points is None:
+                    max_points = 0
                 if parsed.categories:
                     category_values = parsed.categories
                 parsed = None
@@ -316,8 +322,8 @@ def search_items(
     parse: bool = Parameter(
         default=True,
         description=(
-            "Words in `query` like `animated`, `static`, `background` or a game's name rank matching items higher, "
-            "and the response says what was understood. When the query is only such words, like `animated "
+            "Words in `query` like `animated`, `static`, `free`, `background` or a game's name rank matching items "
+            "higher, and the response says what was understood. When the query is only such words, like `animated "
             "background`, they filter instead. `false` searches for the exact words"
         ),
     ),
