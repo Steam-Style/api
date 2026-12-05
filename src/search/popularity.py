@@ -12,9 +12,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 import httpx
+import numpy as np
 from qdrant_client import QdrantClient, models
 
 from search.history import PopularityHistory
+from search.table import Items, ItemTable, ids_in_order, matching_in_order
 
 QUERY_REWARD_ITEMS_URL = "https://api.steampowered.com/ILoyaltyRewardsService/QueryRewardItems/v1"
 PAGE_SIZE = 1000
@@ -95,14 +97,18 @@ def fetch_popular_order(client: httpx.Client) -> PopularSnapshot | None:
 class PopularOrder:
     """
     Where each item stands in the Points Shop's popular order, and the items of a search sorted by it. Items Steam
-    doesn't list, which are no longer sold, come after every listed item, by ID. The sorted items of a search are kept
-    for a few minutes, so paging through them doesn't read them again.
+    doesn't list, which are no longer sold, come after every listed item, by ID. The items of a search come from the
+    item table. When it can't answer, they're read from Qdrant and kept sorted for a few minutes, so paging through them
+    doesn't read them again.
     """
 
-    def __init__(self, client: QdrantClient, collection_name: str, history: PopularityHistory) -> None:
+    def __init__(
+        self, client: QdrantClient, collection_name: str, history: PopularityHistory, table: ItemTable,
+    ) -> None:
         self.client = client
         self.collection_name = collection_name
         self.history = history
+        self.table = table
         self.http = httpx.Client(timeout=TIMEOUT_SECONDS)
         self.ranks: dict[int, int] = {}
         self.fetched_day: date | None = None
@@ -110,6 +116,8 @@ class PopularOrder:
         self.starting = threading.Lock()
         self.sorted: dict[tuple[str, bool], tuple[float, array]] = {}
         self.sorted_lock = threading.Lock()
+        self.ordered: tuple[Items, dict[int, int], np.ndarray] | None = None
+        self.ordering = threading.Lock()
 
     @property
     def ready(self) -> bool:
@@ -161,9 +169,29 @@ class PopularOrder:
         """
         The IDs of a page of the items that pass the filters, most popular first, or least popular first.
         """
-        return list(self._sorted_ids(query_filter, least_popular)[offset:offset + limit])
+        return [int(item_id) for item_id in self._sorted_ids(query_filter, least_popular)[offset:offset + limit]]
 
-    def _sorted_ids(self, query_filter: models.Filter, least_popular: bool) -> array:
+    def _sorted_ids(self, query_filter: models.Filter, least_popular: bool) -> array | np.ndarray:
+        found = self.table.rows(query_filter)
+        if found is None:
+            return self._sorted_from_qdrant(query_filter, least_popular)
+        items, rows = found
+        item_ids = matching_in_order(items, rows, self._order(items))
+        return item_ids[::-1] if least_popular else item_ids
+
+    def _order(self, items: Items) -> np.ndarray:
+        """
+        The table's rows in popular order, worked out again only when the table or the order changed.
+        """
+        ranks = self.ranks
+        with self.ordering:
+            if self.ordered is not None and self.ordered[0] is items and self.ordered[1] is ranks:
+                return self.ordered[2]
+            order = ids_in_order(items, ranks)
+            self.ordered = (items, ranks, order)
+            return order
+
+    def _sorted_from_qdrant(self, query_filter: models.Filter, least_popular: bool) -> array:
         key = (query_filter.model_dump_json(), least_popular)
         now = time.monotonic()
         with self.sorted_lock:

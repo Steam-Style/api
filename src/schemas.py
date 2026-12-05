@@ -255,8 +255,8 @@ class UnderstoodApp(BaseModel):
 
 class Understood(BaseModel):
     """
-    What the words of a query said about the kind of item. Items that match it rank higher, or only they are returned
-    when the query had nothing else to search for.
+    What the words of a query said about the kind of item. Kinds of item and properties filter the results, and games
+    rank their items higher. Pass a part as `literal` to search its words as they are.
     """
 
     query: str | None = Field(

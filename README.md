@@ -28,7 +28,7 @@ Item IDs are the same as in the Points Shop, so an item's page on Steam is `http
 
 `/search?query=rainy city at night` matches what items look like, not only their names. The text and the stored pictures are embedded with the same [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) model. Searches can also match colors (`color=1a9fff`), look for items like another one (`similar_to=123`), or do several at once.
 
-The query is read for words that describe the kind of item, so "animated cat avatar" looks for animated avatars of cats, and names of games are recognised, so items from that game rank higher. Items named like the query rank higher too. Turn this off with `parse=false`.
+The query is read for words that describe the kind of item, so "animated cat avatar" returns only animated avatars, of cats. Names of games are recognised too, and items from that game rank higher, and so do items named like the query. The response says what was understood. `literal=categories` searches category words as plain words, and `parse=false` turns this off.
 
 Without a query you're browsing, sorted by `sort`, which is the Points Shop's own popular order unless you pick another. `adult=false` leaves out items from games Steam marks as Adult Only Sexual Content or Frequent Nudity or Sexual Content. Filters like `category`, `app_id`, `animated` and `tiled` work either way.
 

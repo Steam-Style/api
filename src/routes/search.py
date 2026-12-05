@@ -44,6 +44,7 @@ MAX_QUERY_LENGTH = 200
 MAX_SEARCH_COLORS = 10
 MAX_OFFSET = 10_000
 POPULAR_SORTS = ("popular", "least_popular")
+LITERAL_PARTS = frozenset({"categories", "animated", "tiled", "transparent", "free", "apps"})
 
 search_cache = SearchCache(SEARCH_CACHE_SECONDS, SEARCH_CACHE_SIZE)
 count_cache = SearchCache(SEARCH_CACHE_SECONDS, SEARCH_CACHE_SIZE)
@@ -91,6 +92,15 @@ ADULT = Parameter(
 )
 
 
+LITERAL = Parameter(
+    default=None,
+    description=(
+        "Parts of what `query` says to search as plain words instead, for when a word was taken for something you "
+        "didn't mean. Any of `categories`, `animated`, `tiled`, `transparent`, `free` and `apps`, repeat for several"
+    ),
+)
+
+
 def _adult_apps(adult: bool | None) -> list[int] | None:
     """The apps Steam marks as adult, when the search filters by them"""
     return sorted(adult_apps.get()) if adult is not None else None
@@ -114,6 +124,7 @@ def _search(
     owner: int | None,
     adult: bool | None,
     parse: bool,
+    literal: list[str] | None,
 ) -> dict[str, Any]:
     """Searches the catalogue, see search_items"""
     understood = None
@@ -164,7 +175,11 @@ def _search(
     if parse and search_query and search_query.strip():
         allowed = CATEGORIES if "all" in requested_categories else requested_categories
         parsed = parse_query(
-            search_query, allowed, app_index if app_id is None else None, prices=collection_features().prices,
+            search_query,
+            allowed,
+            app_index if app_id is None else None,
+            prices=collection_features().prices,
+            literal=frozenset(literal or ()),
         )
 
         if parsed.found:
@@ -178,15 +193,14 @@ def _search(
                 "categories": parsed.categories,
                 "apps": [{"id": found_id, "name": name} for found_id, name in parsed.apps],
             }
-
-            if not search_query and not color and similar_to is None:
-                animated = parsed.animated if animated is None else animated
-                tiled = parsed.tiled if tiled is None else tiled
-                transparent = parsed.transparent if transparent is None else transparent
-                if parsed.free and max_points is None:
-                    max_points = 0
-                if parsed.categories:
-                    category_values = parsed.categories
+            animated = parsed.animated if animated is None else animated
+            tiled = parsed.tiled if tiled is None else tiled
+            transparent = parsed.transparent if transparent is None else transparent
+            if parsed.free:
+                max_points = 0
+            if parsed.categories:
+                category_values = parsed.categories
+            if not search_query:
                 parsed = None
 
     data = SearchRequest(
@@ -255,7 +269,7 @@ def _search(
         raise HTTPException(
             status_code=503, detail="Failed to generate embeddings")
 
-    boosts = boost_conditions(parsed, data, requested_categories) if parsed else []
+    boosts = boost_conditions(parsed, data) if parsed else []
 
     return {
         "results": pinned + query_items(data, query_filter, prefetch, boosts),
@@ -279,6 +293,7 @@ def _search(
         "The other filters work the same either way. Page through results with `limit` and `offset`."
     ),
     responses={
+        400: ResponseSpec(Error, description="An unknown `literal` part"),
         404: ResponseSpec(Error, description="The `similar_to` item doesn't exist"),
         503: ResponseSpec(Error, description="Text search isn't available right now"),
     },
@@ -322,16 +337,21 @@ def search_items(
     parse: bool = Parameter(
         default=True,
         description=(
-            "Words in `query` like `animated`, `static`, `free`, `background` or a game's name rank matching items "
-            "higher, and the response says what was understood. When the query is only such words, like `animated "
-            "background`, they filter instead. `false` searches for the exact words"
+            "Words in `query` for a kind of item or a property, like `background`, `frame`, `animated`, `static` or "
+            "`free`, filter the results, and a game's name ranks its items higher. The response says what was "
+            "understood. A filter you set yourself, like `animated=false`, wins over a word that says otherwise. "
+            "`false` searches for the exact words"
         ),
     ),
+    literal: list[str] | None = LITERAL,
 ) -> SearchResults:
+    unknown = sorted(set(literal or ()) - LITERAL_PARTS)
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown literal part: {', '.join(unknown)}")
     key = (
         search_query, similar_to, app_id, tuple(color or ()), tuple(category) if category is not None else None,
         limit, offset, sort, animated, tiled, transparent, sold_separately, include_unavailable, max_points, owner,
-        adult, parse,
+        adult, parse, tuple(sorted(set(literal or ()))),
     )
     falls_back = sort in POPULAR_SORTS and not popular_order.ready
     cacheable = sort != "random" and not falls_back
@@ -341,7 +361,7 @@ def search_items(
 
     response = _search(
         search_query, similar_to, app_id, color, category, limit, offset, sort, animated, tiled, transparent,
-        sold_separately, include_unavailable, max_points, owner, adult, parse,
+        sold_separately, include_unavailable, max_points, owner, adult, parse, literal,
     )
     if cacheable:
         search_cache.put(key, response)

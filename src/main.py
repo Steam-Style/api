@@ -13,6 +13,7 @@ from clients import (
     app_index,
     event_apps,
     generator,
+    item_table,
     points_shop_apps,
     popular_order,
     steam_schedule,
@@ -80,6 +81,7 @@ app = Litestar(
     on_startup=[
         app_index.refresh_in_background,
         generator.catalogue.load_in_background,
+        item_table.start,
         popular_order.start,
         adult_apps.refresh_in_background,
         event_apps.refresh_in_background,

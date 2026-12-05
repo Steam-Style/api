@@ -1,6 +1,6 @@
 """
-The connections and models every route shares: Qdrant, the embedders, the index of game names, owned games and the
-generator, plus what the collection supports and the embedding of search text.
+The connections and models every route shares: Qdrant, the embedders, the index of game names, the item table, owned
+games and the generator, plus what the collection supports and the embedding of search text.
 """
 
 import logging
@@ -22,6 +22,7 @@ from search.owners import OwnedGames, OwnedGamesError
 from search.parsing import AppIndex
 from search.points_shop import PointsShopApps
 from search.popularity import PopularOrder
+from search.table import ItemTable
 
 COLLECTION_CHECK_SECONDS = 600
 TEXT_CACHE_SIZE = 1024
@@ -46,7 +47,8 @@ event_apps = EventApps(qdrant_client, settings.APPS_COLLECTION_NAME)
 steam_schedule = SteamSchedule()
 points_shop_apps = PointsShopApps()
 popularity_history = PopularityHistory(settings.POPULARITY_HISTORY_PATH)
-popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME, popularity_history)
+item_table = ItemTable(qdrant_client, settings.COLLECTION_NAME)
+popular_order = PopularOrder(qdrant_client, settings.COLLECTION_NAME, popularity_history, item_table)
 owned_games = OwnedGames(settings.STEAM_API_KEY)
 generator = Generator(
     qdrant_client,

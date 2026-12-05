@@ -13,6 +13,7 @@ from clients import (
     collection_features,
     color_embedder,
     get_text_embedding,
+    item_table,
     popular_order,
     qdrant_client,
 )
@@ -21,11 +22,11 @@ from search.filters import SearchRequest, build_query_filter, sort_query
 from search.parsing import ParsedQuery
 
 BOOST_RANK_CONSTANT = 10
-KIND_BOOST = 2.0
 APP_BOOST = 3.0
 NAME_PHRASE_BOOST = 3.0
 NAME_WORD_BOOST = 1.5
 EMOTICON_CANDIDATES = 200
+PAGE_SPARES = 10
 PROPERTY_FILTERS = ("animated", "tiled", "transparent")
 
 logger = logging.getLogger(__name__)
@@ -57,8 +58,11 @@ def scroll_items(
 
 def count_points(query_filter: models.Filter) -> int:
     """
-    How many items pass a filter, counted exactly.
+    How many items pass a filter, from the item table, or counted exactly by Qdrant when the table can't answer.
     """
+    counted = item_table.count(query_filter)
+    if counted is not None:
+        return counted
     try:
         return qdrant_client.count(
             collection_name=settings.COLLECTION_NAME, count_filter=query_filter, exact=True).count
@@ -96,15 +100,17 @@ def popular_items(
     least_popular: bool,
 ) -> list[dict[str, Any]]:
     """
-    Browses in the Points Shop's popular order, most popular first, or least popular first.
+    Browses in the Points Shop's popular order, most popular first, or least popular first. The order can be a few
+    minutes behind the items, so a few more are read than asked for, to fill the page when one no longer passes. A
+    short page would read as the last one.
     """
     try:
-        item_ids = popular_order.page(query_filter, offset, limit, least_popular)
+        item_ids = popular_order.page(query_filter, offset, limit + PAGE_SPARES, least_popular)
     except Exception as e:
         logger.exception("Scroll error")
         raise HTTPException(status_code=500, detail=f"Scroll failed: {e!s}") from e
 
-    return matching_items(item_ids, query_filter) if item_ids else []
+    return matching_items(item_ids, query_filter)[:limit] if item_ids else []
 
 
 def find_item_by_name(app_id: int, name: str) -> dict[str, Any] | None:
@@ -293,36 +299,13 @@ def build_prefetch(
     return prefetch
 
 
-def boost_conditions(
-    parsed: ParsedQuery,
-    data: SearchRequest,
-    requested_categories: list[str],
-) -> list[tuple[models.Condition, float]]:
+def boost_conditions(parsed: ParsedQuery, data: SearchRequest) -> list[tuple[models.Condition, float]]:
     """
-    Turns what a query said about the kind of item into conditions for items to rank higher, with how much higher.
-    Anything the filters already decide is left out. Items named like what's left of the query rank higher too, most
-    when the name has the words in the same order, which is how well-known items are found by name.
+    Turns the games a query named into a condition for their items to rank higher. Kinds of item and properties are
+    filters by now, so they're left out. Items named like what's left of the query rank higher too, most when the name
+    has the words in the same order, which is how well-known items are found by name.
     """
-    is_animated = models.FieldCondition(key="item.animated", match=models.MatchValue(value=True))
     boosts: list[tuple[models.Condition, float]] = []
-
-    if parsed.animated is True and data.animated is None:
-        boosts.append((is_animated, KIND_BOOST))
-    if parsed.animated is False and data.animated is None:
-        boosts.append((models.Filter(must_not=[is_animated]), KIND_BOOST))
-
-    for prop in ("tiled", "transparent"):
-        if getattr(parsed, prop) and getattr(data, prop) is None:
-            boosts.append((models.FieldCondition(key=f"item.{prop}", match=models.MatchValue(value=True)), KIND_BOOST))
-
-    if parsed.free and data.max_points != 0:
-        boosts.append((models.FieldCondition(key="item.point_cost", range=models.Range(lte=0)), KIND_BOOST))
-
-    if parsed.categories and ("all" in requested_categories or not set(requested_categories) <= set(parsed.categories)):
-        boosts.append((
-            models.FieldCondition(key="item.category", match=models.MatchAny(any=parsed.categories)),
-            KIND_BOOST,
-        ))
 
     if parsed.apps:
         boosts.append((

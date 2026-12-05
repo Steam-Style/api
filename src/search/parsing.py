@@ -1,6 +1,7 @@
 """
 Finds words in a search query that say what kind of item someone wants, like "animated", "background" or the name of
-a game, so items that match them can be ranked higher. The rest of the query is what the items should look like.
+a game, so a search can keep to those items or rank them higher. The rest of the query is what the items should look
+like.
 """
 import json
 import logging
@@ -536,15 +537,21 @@ def build_lookups(
 
 
 def parse_query(
-    query: str, allowed_categories: list[str], apps: AppIndex | None, prices: bool = False,
+    query: str,
+    allowed_categories: list[str],
+    apps: AppIndex | None,
+    prices: bool = False,
+    literal: frozenset[str] = frozenset(),
 ) -> ParsedQuery:
     """
     Finds the words in a query that describe the kind of item. Category words only count for categories the search
     includes anyway, so searching "avatar" among backgrounds still looks for avatars in the pictures. Game names stay
     in the text, since what a game's items look like is part of what someone searching for it wants, and short forms
     and nicknames of games are written out. "free" only counts with `prices`, where the caller can act on it, and
-    otherwise stays part of what the items should look like.
+    otherwise stays part of what the items should look like. Parts named in `literal`, like "categories" or "apps", are
+    left as words, for when someone meant the word and not what it was taken for.
     """
+    apps = None if "apps" in literal else apps
     words, aliased = expand_aliases(words_of(query)) if apps is not None else (words_of(query), False)
     taken: set[int] = set()
     dropped: set[int] = set()
@@ -560,7 +567,7 @@ def parse_query(
                 written_out[start] = found[0][1]
 
     for phrase, category in CATEGORY_PHRASES:
-        if category not in allowed_categories:
+        if category not in allowed_categories or "categories" in literal:
             continue
 
         for start in range(len(words) - len(phrase) + 1):
@@ -576,7 +583,7 @@ def parse_query(
             continue
 
         name, value = PROPERTY_WORDS[word]
-        if name == "free" and not prices:
+        if (name == "free" and not prices) or name in literal:
             continue
         if getattr(parsed, name) in (None, value):
             setattr(parsed, name, value)
